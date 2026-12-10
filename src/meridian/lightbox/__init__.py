@@ -1,0 +1,1 @@
+"""Meridian teaching plate workshop."""

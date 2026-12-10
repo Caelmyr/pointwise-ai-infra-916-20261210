@@ -1,0 +1,13 @@
+{
+  "job": "rear-class",
+  "folio": "common",
+  "run": "winter-pass",
+  "recipient": "mei",
+  "axis": 100,
+  "reference": "10",
+  "limits": {
+    "ordinate": "10",
+    "separation": "4"
+  },
+  "expires": 30
+}

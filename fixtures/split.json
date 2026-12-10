@@ -1,0 +1,61 @@
+{
+  "header": {
+    "folio": "split",
+    "run": "winter-pass",
+    "shards": [
+      "left-bed",
+      "right-bed"
+    ],
+    "early": 20,
+    "late": 70
+  },
+  "fragments": [
+    {
+      "shard": "right-bed",
+      "slots": [
+        {
+          "record": "late-zero",
+          "line": "late",
+          "source": "zero-late",
+          "sigma": 3,
+          "sense": 1
+        },
+        null,
+        {
+          "record": "early-zero",
+          "line": "early",
+          "source": "zero-early",
+          "sigma": 3,
+          "sense": 1
+        }
+      ]
+    },
+    {
+      "shard": "left-bed",
+      "slots": [
+        {
+          "record": "early-grain",
+          "line": "early",
+          "source": "grain-early",
+          "sigma": 1,
+          "sense": 1
+        },
+        {
+          "record": "late-grain",
+          "line": "late",
+          "source": "grain-late",
+          "sigma": 1,
+          "sense": 1
+        },
+        null,
+        {
+          "record": "early-zero",
+          "line": "early",
+          "source": "zero-early",
+          "sigma": 3,
+          "sense": 1
+        }
+      ]
+    }
+  ]
+}
