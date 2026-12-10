@@ -1,3 +1,4 @@
+from meridian.dispatch.desk import seed_lots
 from meridian.values import Refusal
 from workshop_case import WorkshopCase
 
@@ -58,3 +59,16 @@ class TestLightbox(WorkshopCase):
         query = {'job': claim['job'], 'claim': claim['claim'], 'fixture': 'stage'}
         result = self.send('compare-prints', first=query, second={**query, 'shift': -20})
         self.assertEqual((result['same_scale'], result['distance_drift'], result['common_origin']), (True, '0', False))
+
+    def test_reverse_plate_reads_through_to_normal_ordinates(self):
+        self.load('common')
+        seed_lots(self.db)
+        self.job(folio='common')
+        self.expose(self.release(face='reverse'))
+        claim = self.pickup()
+        read = self.measure_mount(claim)
+        # teacher reads the back-needled plate from the front: identical to a face plate
+        self.assertEqual(read['ordinates'], {'early': '20', 'late': '70'})
+        self.assertEqual(read['registration'], '10')
+        part = self.send('aperture', job=claim['job'], claim=claim['claim'], low=0, high=20)
+        self.assertEqual([v['mark'] for v in part['visible']], ['reference', 'early'])

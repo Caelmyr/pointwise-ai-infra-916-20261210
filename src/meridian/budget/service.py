@@ -1,4 +1,4 @@
-"""Report local single-line estimates and separately witnessed calculations."""
+"""Source-keyed tolerance budget and separately witnessed calculations."""
 import json
 from fractions import Fraction
 
@@ -16,11 +16,48 @@ CREATE TABLE IF NOT EXISTS attestations (
 '''
 
 
-def calculate(rows):
-    totals = {'early': Fraction(0), 'late': Fraction(0)}
+def source_ledger(rows):
+    """Aggregate signed influences by uncertainty source.
+
+    Each named source is one shared error variable with standard uncertainty
+    sigma. Witnesses for the same source on the same line add their signed
+    coefficients; a source witnessed on both lines contributes a covariance
+    term because both line errors carry the same random quantity. Different
+    source names stay independent.
+    """
+    buckets = {}
     for row in rows:
-        totals[row.line] += (row.sense * row.sigma) ** 2
-    return Variance(totals['early'], totals['late'], Fraction(0))
+        bucket = buckets.setdefault(row.source, {'sigma': row.sigma, 'early': Fraction(0), 'late': Fraction(0)})
+        if bucket['sigma'] != row.sigma:
+            # evidence() should already have parked this as a conflict, but
+            # never silently average incompatible standard uncertainties.
+            raise Refusal('conflicting-evidence', row.source)
+        bucket[row.line] += row.sense
+    ledger = []
+    for source in sorted(buckets):
+        bucket = buckets[source]
+        early_coef, late_coef, sigma = bucket['early'], bucket['late'], bucket['sigma']
+        variance = sigma ** 2
+        ledger.append({
+            'source': source, 'sigma': str(sigma),
+            'early_coefficient': str(early_coef), 'late_coefficient': str(late_coef),
+            'contribution': {
+                'early': str(early_coef ** 2 * variance),
+                'late': str(late_coef ** 2 * variance),
+                'cross': str(early_coef * late_coef * variance),
+            },
+        })
+    return ledger
+
+
+def calculate(rows):
+    early = late = cross = Fraction(0)
+    for entry in source_ledger(rows):
+        part = entry['contribution']
+        early += Fraction(part['early'])
+        late += Fraction(part['late'])
+        cross += Fraction(part['cross'])
+    return Variance(early, late, cross)
 
 
 def obstacles(batch):
@@ -52,9 +89,11 @@ def report(db, folio, run, limits, stamp=None):
     limits = Limits.parse(limits)
     block = obstacles(batch)
     if not block:
+        ledger = source_ledger(batch['rows'])
         variance = calculate(batch['rows']) if stamp is None else _review(db, stamp, batch)
         permitted = limits.permits(variance)
     else:
+        ledger = None
         variance = None
         permitted = {'register': False, 'overlay': False}
     return {
@@ -62,7 +101,8 @@ def report(db, folio, run, limits, stamp=None):
         'digest': batch['digest'], 'received': batch['received'], 'witnesses': len(batch['rows']), 'state': block or 'calculated',
         'missing': batch['missing'], 'records_in_conflict': batch['record_conflicts'], 'shards_in_conflict': batch['shard_conflicts'],
         'limits': limits.document(), 'matrix': variance.document() if variance else None,
-        'permitted': permitted, 'method': 'attested' if stamp else 'line-estimates', 'stamp': stamp,
+        'sources': ledger,
+        'permitted': permitted, 'method': 'attested' if stamp else 'source-budget', 'stamp': stamp,
     }
 
 

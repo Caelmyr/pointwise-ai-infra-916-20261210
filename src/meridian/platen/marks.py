@@ -27,7 +27,12 @@ def check_bed(positions):
 
 def layout(permit):
     axis = permit['axis']
-    positions = [(name, axis + offset) for name, offset in named_marks(permit)]
+    # A reverse impression is needled from the back of the same flip frame.
+    # Mirroring every offset about the flip axis keeps the frame direction
+    # (early toward late, reference on the same side) so a front read-through
+    # sees exactly the normal coordinates: read = -(needle - axis).
+    direction = -1 if permit['face'] == 'reverse' else 1
+    positions = [(name, axis + direction * offset) for name, offset in named_marks(permit)]
     check_bed(positions)
     return [{'mark': name, 'needle': str(value)} for name, value in positions]
 

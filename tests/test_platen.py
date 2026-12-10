@@ -55,3 +55,30 @@ class TestPlaten(WorkshopCase):
         with self.assertRaisesRegex(Refusal, 'permit-mismatch'):
             self.expose(permit, token='x' * 64)
         self.assertEqual(self.send('lot-history', lot='heavy-white'), [])
+
+    def test_reverse_frame_mirrors_needles_about_flip_axis(self):
+        self.load('common')
+        seed_lots(self.db)
+        self.job(folio='common')
+        permit = self.release(face='reverse')
+        pre = self.send('preview', job='night-class')
+        # printer needles the back: 2*axis - face coordinate, frame direction kept
+        self.assertEqual({m['mark']: m['needle'] for m in pre['marks']},
+                         {'early': '80', 'late': '30', 'reference': '90'})
+        plate = self.expose(permit)
+        self.assertEqual(plate['face'], 'reverse')
+        self.assertEqual({m['mark']: m['needle'] for m in plate['marks']},
+                         {'early': '80', 'late': '30', 'reference': '90'})
+
+    def test_reverse_and_face_plates_share_frame_orientation(self):
+        self.load('common')
+        seed_lots(self.db)
+        self.job(folio='common')
+        face = self.expose(self.release())
+        self.job(job='rear-class', folio='common')
+        self.send('enroll', lot='more-card', kind='card', count=1, deadline=40)
+        rear = self.expose(self.release(job='rear-class', face='reverse'))
+        # every mark keeps its distance from the axis on the same side of the frame
+        face_offsets = sorted(int(m['needle']) - face['axis'] for m in face['marks'])
+        rear_offsets = sorted(-(int(m['needle']) - rear['axis']) for m in rear['marks'])
+        self.assertEqual(face_offsets, rear_offsets)
